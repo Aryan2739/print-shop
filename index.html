@@ -223,10 +223,9 @@
         </label>
 
         <div class="field">
-          <label for="paymentMode">Payment Mode</label>
+          <label for="paymentMode">Online Payment Mode (Required)</label>
           <select id="paymentMode" required>
-            <option value="cash">Cash at Counter</option>
-            <option value="upi">UPI / QR</option>
+            <option value="upi">UPI / QR (Sample QR)</option>
             <option value="card">Card</option>
           </select>
         </div>
@@ -236,7 +235,7 @@
           <strong id="pricePreview">&#8377;0.00</strong>
         </div>
 
-        <button id="submitBtn" type="submit">Join Print Queue</button>
+        <button id="submitBtn" type="submit">Proceed to Pay</button>
         <div id="formError" class="error hidden"></div>
       </form>
     </section>
@@ -536,22 +535,21 @@
       if (!file) return;
 
       const mode = document.getElementById("paymentMode").value;
-      if (mode === "upi" || mode === "card") {
-        const total = computeCurrentTotal().toFixed(2);
-        const upiId = RATES.upi_id || "printshop@upi";
-        document.getElementById("payError").classList.add("hidden");
-        document.getElementById("paymentRef").value = "";
-        document.getElementById("confirmPayBtn").textContent = `Pay ₹${total} & Get Token`;
-        document.getElementById("paymentSubtitle").textContent =
-          mode === "upi"
-            ? `Scan the QR code below to pay ₹${total} via UPI, then confirm to receive your token.`
-            : `Complete card payment of ₹${total}, then confirm to receive your token.`;
+      const total = computeCurrentTotal().toFixed(2);
+      const upiId = RATES.upi_id || "printshop@upi";
+      document.getElementById("payError").classList.add("hidden");
+      document.getElementById("paymentRef").value = "";
+      document.getElementById("confirmPayBtn").textContent = `Pay ₹${total} & Get Token`;
+      document.getElementById("paymentSubtitle").textContent =
+        mode === "upi"
+          ? `Scan the sample QR code below to pay ₹${total} via UPI, then confirm to receive your token.`
+          : `Complete card payment of ₹${total}, then confirm to receive your token.`;
 
-        const upiWrap = document.getElementById("upiQrWrap");
+      const upiWrap = document.getElementById("upiQrWrap");
         if (mode === "upi") {
           const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=PrintQueue&am=${total}&cu=INR`;
           document.getElementById("upiQrImg").src = `/api/qr?url=${encodeURIComponent(upiUri)}`;
-          document.getElementById("upiIdHint").textContent = `UPI ID: ${upiId}`;
+          document.getElementById("upiIdHint").textContent = `Sample Payment QR · UPI ID: ${upiId}`;
           upiWrap.classList.remove("hidden");
         } else {
           upiWrap.classList.add("hidden");
@@ -561,19 +559,6 @@
         document.getElementById("lookupCard").classList.add("hidden");
         document.getElementById("paymentCard").classList.remove("hidden");
         return;
-      }
-
-      submitBtn.disabled = true;
-      submitBtn.textContent = "Uploading...";
-      try {
-        await submitPrintJob("unpaid", null);
-      } catch (err) {
-        formError.textContent = err.message;
-        formError.classList.remove("hidden");
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = "Join Print Queue";
-      }
     });
 
     document.getElementById("confirmPayBtn").addEventListener("click", async () => {

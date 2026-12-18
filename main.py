@@ -9,7 +9,7 @@ import sqlite3
 from typing import Literal
 import uuid
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from pypdf import PdfReader
@@ -20,6 +20,13 @@ DB_PATH = BASE_DIR / "print_shop.db"
 SCHEMA_PATH = BASE_DIR / "schema.sql"
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
+MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+
+
+def require_shop_pin(x_shop_pin: str | None = Header(default=None)) -> None:
+    expected = os.getenv("SHOP_PIN", "").strip()
+    if expected and x_shop_pin != expected:
+        raise HTTPException(status_code=401, detail="Invalid or missing Shopkeeper PIN.")
 
 
 class EventBroker:
@@ -231,7 +238,7 @@ def get_rates():
         return fetch_rates(conn)
 
 
-@app.put("/api/rates")
+@app.put("/api/rates", dependencies=[Depends(require_shop_pin)])
 def update_rates(payload: RatesUpdate):
     with get_db() as conn:
         conn.execute(
@@ -263,13 +270,20 @@ def update_rates(payload: RatesUpdate):
     return updated
 
 
-@app.post("/api/jobs/preview-pages")
-async def preview_pdf_pages(file: UploadFile = File(...)):
-    """Count pages before confirming upload."""
+async def read_and_validate_pdf(file: UploadFile) -> tuple[bytes, int]:
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported.")
     data = await file.read()
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="PDF file exceeds 25 MB limit.")
     page_count = count_pdf_pages(data)
+    return data, page_count
+
+
+@app.post("/api/jobs/preview-pages")
+async def preview_pdf_pages(file: UploadFile = File(...)):
+    """Count pages before confirming upload."""
+    _, page_count = await read_and_validate_pdf(file)
     return {"filename": file.filename, "page_count": page_count}
 
 
@@ -281,7 +295,7 @@ async def create_print_job(
     color_mode: Literal["bw", "color"] = Form("bw"),
     sides: Literal["single", "duplex"] = Form("single"),
     binding: bool = Form(False),
-    payment_mode: Literal["cash", "upi", "card"] = Form("cash"),
+    payment_mode: Literal["upi", "card"] = Form("upi"),
     payment_status: Literal["unpaid", "paid"] = Form("unpaid"),
     payment_ref: str | None = Form(None),
     file: UploadFile = File(...),
@@ -289,11 +303,13 @@ async def create_print_job(
     clean_name = customer_name.strip()
     if not clean_name:
         raise HTTPException(status_code=400, detail="Customer name is required.")
-    if not file.filename or not file.filename.lower().endswith(".pdf"):
-        raise HTTPException(status_code=400, detail="Only PDF files are supported.")
+    if payment_status != "paid":
+        raise HTTPException(
+            status_code=400,
+            detail="Online payment confirmation is required before issuing a token.",
+        )
 
-    data = await file.read()
-    page_count = count_pdf_pages(data)
+    data, page_count = await read_and_validate_pdf(file)
 
     safe_name = f"{uuid.uuid4().hex}.pdf"
     dest_path = UPLOAD_DIR / safe_name
@@ -438,7 +454,7 @@ def download_job_pdf(job_id: int):
     return FileResponse(path, media_type="application/pdf", filename=job["original_filename"])
 
 
-@app.patch("/api/jobs/{job_id}/status")
+@app.patch("/api/jobs/{job_id}/status", dependencies=[Depends(require_shop_pin)])
 def update_job_status(job_id: int, payload: StatusUpdate):
     with get_db() as conn:
         job = conn.execute("SELECT * FROM print_jobs WHERE id = ?", (job_id,)).fetchone()

@@ -83,6 +83,8 @@ def test_smart_queue_and_aging_promotion(client: TestClient):
             "color_mode": "bw",
             "sides": "single",
             "binding": "false",
+            "payment_mode": "upi",
+            "payment_status": "paid",
         },
         files={"file": ("thesis.pdf", make_pdf_bytes(10), "application/pdf")},
     )
@@ -100,6 +102,8 @@ def test_smart_queue_and_aging_promotion(client: TestClient):
             "color_mode": "bw",
             "sides": "single",
             "binding": "false",
+            "payment_mode": "card",
+            "payment_status": "paid",
         },
         files={"file": ("ticket.pdf", make_pdf_bytes(2), "application/pdf")},
     )
@@ -209,8 +213,57 @@ def test_token_never_collides_with_previous_days(client: TestClient):
 
     res = client.post(
         "/api/jobs",
-        data={"customer_name": "New User", "copies": "1", "color_mode": "bw", "sides": "single", "binding": "false"},
+        data={
+            "customer_name": "New User",
+            "copies": "1",
+            "color_mode": "bw",
+            "sides": "single",
+            "binding": "false",
+            "payment_mode": "upi",
+            "payment_status": "paid",
+        },
         files={"file": ("new.pdf", make_pdf_bytes(1), "application/pdf")},
     )
     assert res.status_code == 201
     assert res.json()["token"] == "E-002"
+
+
+def test_mandatory_online_payment_and_shop_pin(client: TestClient, monkeypatch: pytest.MonkeyPatch):
+    # Unpaid job is rejected
+    unpaid = client.post(
+        "/api/jobs",
+        data={
+            "customer_name": "Unpaid User",
+            "payment_mode": "upi",
+            "payment_status": "unpaid",
+        },
+        files={"file": ("doc.pdf", make_pdf_bytes(1), "application/pdf")},
+    )
+    assert unpaid.status_code == 400
+
+    # Cash mode is rejected
+    cash = client.post(
+        "/api/jobs",
+        data={
+            "customer_name": "Cash User",
+            "payment_mode": "cash",
+            "payment_status": "paid",
+        },
+        files={"file": ("doc.pdf", make_pdf_bytes(1), "application/pdf")},
+    )
+    assert cash.status_code == 422
+
+    # Optional SHOP_PIN protection
+    monkeypatch.setenv("SHOP_PIN", "4321")
+    rates_payload = {
+        "bw_single_per_page": 2.0,
+        "bw_duplex_per_page": 1.5,
+        "color_single_per_page": 10.0,
+        "color_duplex_per_page": 8.0,
+        "spiral_binding_fee": 30.0,
+        "express_max_pages": 5,
+        "aging_boost_minutes": 10,
+        "upi_id": "printshop@upi",
+    }
+    assert client.put("/api/rates", json=rates_payload).status_code == 401
+    assert client.put("/api/rates", json=rates_payload, headers={"X-Shop-Pin": "4321"}).status_code == 200
