@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PrintQueue — Upload &amp; Track</title>
+  <style>
+    :root {
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --ink: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --green: #15803d;
+      --green-soft: #dcfce7;
+      --amber: #b45309;
+      --amber-soft: #fef3c7;
+      --red: #b91c1c;
+      --red-soft: #fee2e2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding: 20px 16px 48px;
+    }
+    .wrap { max-width: 480px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 16px;
+    }
+    header h1 { font-size: 1.25rem; margin: 0; }
+    header a { font-size: 0.85rem; color: var(--accent); text-decoration: none; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+      margin-bottom: 14px;
+    }
+    .field { margin-bottom: 14px; }
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input[type="text"], input[type="tel"], input[type="number"], select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.95rem;
+      background: #fff;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .file-box {
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 18px 14px;
+      text-align: center;
+      background: #fafafa;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .file-box.dragover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .file-box input { width: 100%; font-size: 0.9rem; }
+    .file-hint { font-size: 0.78rem; color: var(--muted); margin-top: 6px; }
+    .pill {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.9rem;
+      margin: 12px 0 16px;
+      cursor: pointer;
+    }
+    .quote-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: var(--bg);
+      padding: 12px 14px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .quote-bar strong { font-size: 1.2rem; }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      background: var(--accent);
+      color: #fff;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .error { color: var(--red); font-size: 0.85rem; margin-top: 8px; }
+    .token-box { text-align: center; }
+    .token-num {
+      font-size: 2.6rem;
+      font-weight: 800;
+      letter-spacing: 1px;
+      margin: 8px 0;
+    }
+    .badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .status-queued { background: var(--amber-soft); color: var(--amber); }
+    .status-printing { background: var(--accent-soft); color: var(--accent); }
+    .status-ready { background: var(--green-soft); color: var(--green); }
+    .status-picked_up { background: var(--bg); color: var(--muted); }
+    .status-cancelled { background: var(--red-soft); color: var(--red); }
+    .queue-pos {
+      margin-top: 10px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-top: 12px; line-height: 1.55; }
+    .btn-secondary {
+      margin-top: 16px;
+      background: var(--bg);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    .lookup-row { display: flex; gap: 8px; }
+    .lookup-row input { flex: 1; text-transform: uppercase; }
+    .lookup-row button { width: auto; padding: 10px 16px; font-size: 0.9rem; }
+    .live-dot {
+      display: inline-block;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>PrintQueue</h1>
+      <a href="/shop">Shopkeeper View &rarr;</a>
+    </header>
+
+    <!-- Upload Form -->
+    <section id="uploadCard" class="card">
+      <form id="printForm">
+        <div class="field">
+          <label for="pdfFile">1. Upload PDF</label>
+          <div id="dropZone" class="file-box">
+            <input id="pdfFile" type="file" accept=".pdf,application/pdf" required />
+            <div class="file-hint">Click to choose or drag &amp; drop a PDF here</div>
+            <div id="pageInfo" class="pill hidden"></div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="customerName">Your Name</label>
+            <input id="customerName" type="text" placeholder="e.g. Aryan" required />
+          </div>
+          <div class="field">
+            <label for="customerPhone">Phone (optional)</label>
+            <input id="customerPhone" type="tel" placeholder="10-digit number" />
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="colorMode">Color</label>
+            <select id="colorMode">
+              <option value="bw">Black &amp; White</option>
+              <option value="color">Color</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="sides">Sides</label>
+            <select id="sides">
+              <option value="single">Single-sided</option>
+              <option value="duplex">Double-sided</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="copies">Copies</label>
+          <input id="copies" type="number" min="1" max="500" value="1" />
+        </div>
+
+        <label class="check-row">
+          <input id="binding" type="checkbox" />
+          <span id="bindingLabel">Add spiral binding (+&#8377;30)</span>
+        </label>
+
+        <div class="field">
+          <label for="paymentMode">Payment Mode</label>
+          <select id="paymentMode" required>
+            <option value="cash">Cash at Counter</option>
+            <option value="upi">UPI / QR</option>
+            <option value="card">Card</option>
+          </select>
+        </div>
+
+        <div class="quote-bar">
+          <span id="laneLabel">Estimated Total</span>
+          <strong id="pricePreview">&#8377;0.00</strong>
+        </div>
+
+        <button id="submitBtn" type="submit">Join Print Queue</button>
+        <div id="formError" class="error hidden"></div>
+      </form>
+    </section>
+
+    <!-- Manual Token Lookup -->
+    <section id="lookupCard" class="card">
+      <label for="lookupInput">Already have a token?</label>
+      <div class="lookup-row">
+        <input id="lookupInput" type="text" placeholder="e.g. E-001" maxlength="12" />
+        <button id="lookupBtn" type="button">Track</button>
+      </div>
+      <div id="lookupError" class="error hidden"></div>
+    </section>
+
+    <!-- Payment Step (shown for UPI / Card before issuing token) -->
+    <section id="paymentCard" class="card hidden">
+      <h2 style="margin:0 0 8px; font-size:1.15rem;">Complete Payment</h2>
+      <p id="paymentSubtitle" class="meta" style="margin-top:0;"></p>
+      <div id="upiQrWrap" class="hidden" style="text-align:center; margin:12px 0;">
+        <img id="upiQrImg" alt="UPI Payment QR" style="max-width:200px; border:1px solid var(--border); border-radius:10px; padding:8px; background:#fff;" />
+        <div id="upiIdHint" class="file-hint"></div>
+      </div>
+      <div class="field">
+        <label for="paymentRef" id="paymentRefLabel">Transaction / Reference ID (optional)</label>
+        <input id="paymentRef" type="text" placeholder="e.g. UTR / Last 4 digits" maxlength="40" />
+      </div>
+      <button id="confirmPayBtn" type="button">Confirm Payment &amp; Get Token</button>
+      <button id="backToOrderBtn" class="btn-secondary" type="button">Back / Edit Order</button>
+      <div id="payError" class="error hidden"></div>
+    </section>
+
+    <!-- Live Token Tracker -->
+    <section id="tokenCard" class="card token-box hidden">
+      <div><span class="live-dot"></span>Your Print Token</div>
+      <div id="tokenNum" class="token-num">--</div>
+      <div id="statusBadge" class="badge status-queued">Queued</div>
+      <div id="queuePos" class="queue-pos"></div>
+      <div id="tokenMeta" class="meta"></div>
+      <button id="newJobBtn" class="btn-secondary" type="button">Submit Another Print</button>
+    </section>
+  </div>
+
+  <script>
+    let RATES = {
+      bw_single_per_page: 2.0,
+      bw_duplex_per_page: 1.5,
+      color_single_per_page: 10.0,
+      color_duplex_per_page: 8.0,
+      spiral_binding_fee: 30.0,
+      express_max_pages: 5
+    };
+
+    let detectedPages = 0;
+    let pollTimer = null;
+    let eventSource = null;
+    let activeToken = null;
+
+    const pdfInput = document.getElementById("pdfFile");
+    const dropZone = document.getElementById("dropZone");
+    const pageInfo = document.getElementById("pageInfo");
+    const pricePreview = document.getElementById("pricePreview");
+    const laneLabel = document.getElementById("laneLabel");
+    const formError = document.getElementById("formError");
+    const submitBtn = document.getElementById("submitBtn");
+    const bindingLabel = document.getElementById("bindingLabel");
+
+    async function loadRates() {
+      try {
+        const res = await fetch("/api/rates");
+        if (!res.ok) return;
+        RATES = await res.json();
+        bindingLabel.textContent = `Add spiral binding (+₹${RATES.spiral_binding_fee})`;
+        updateEstimate();
+      } catch (_) {}
+    }
+
+    function updateEstimate() {
+      if (!detectedPages) {
+        pricePreview.textContent = "₹0.00";
+        laneLabel.textContent = "Estimated Total";
+        return;
+      }
+      const color = document.getElementById("colorMode").value;
+      const sides = document.getElementById("sides").value;
+      const copies = Math.max(1, parseInt(document.getElementById("copies").value || "1", 10));
+      const binding = document.getElementById("binding").checked;
+
+      const perPage = RATES[`${color}_${sides}_per_page`];
+      const totalPages = detectedPages * copies;
+      const total = totalPages * perPage + (binding ? RATES.spiral_binding_fee : 0);
+      const lane = totalPages <= RATES.express_max_pages && !binding ? "Express Lane" : "Bulk Lane";
+
+      pricePreview.textContent = `₹${total.toFixed(2)}`;
+      laneLabel.textContent = `${lane} (${totalPages} total pages)`;
+    }
+
+    async function inspectPdfFile(file) {
+      formError.classList.add("hidden");
+      pageInfo.classList.add("hidden");
+      detectedPages = 0;
+      updateEstimate();
+      if (!file) return;
+
+      const fd = new FormData();
+      fd.append("file", file);
+      pageInfo.textContent = "Counting pages...";
+      pageInfo.classList.remove("hidden");
+
+      try {
+        const res = await fetch("/api/jobs/preview-pages", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not read PDF");
+        detectedPages = data.page_count;
+        pageInfo.textContent = `${detectedPages} page${detectedPages === 1 ? "" : "s"} detected`;
+        updateEstimate();
+      } catch (err) {
+        pageInfo.classList.add("hidden");
+        formError.textContent = err.message;
+        formError.classList.remove("hidden");
+      }
+    }
+
+    pdfInput.addEventListener("change", () => inspectPdfFile(pdfInput.files[0]));
+
+    ["dragenter", "dragover"].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach((evt) => {
+      dropZone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove("dragover");
+      });
+    });
+    dropZone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      pdfInput.files = dt.files;
+      inspectPdfFile(file);
+    });
+
+    ["colorMode", "sides", "copies", "binding"].forEach((id) => {
+      document.getElementById(id).addEventListener("change", updateEstimate);
+      document.getElementById(id).addEventListener("input", updateEstimate);
+    });
+
+    function renderTokenMeta(job) {
+      const metaEl = document.getElementById("tokenMeta");
+      metaEl.textContent = "";
+
+      const nameEl = document.createElement("strong");
+      nameEl.textContent = job.original_filename;
+      metaEl.appendChild(nameEl);
+      metaEl.appendChild(document.createElement("br"));
+
+      const specs = document.createTextNode(
+        `${job.page_count}p × ${job.copies} · ${job.lane.toUpperCase()} lane`
+      );
+      metaEl.appendChild(specs);
+      metaEl.appendChild(document.createElement("br"));
+
+      metaEl.appendChild(document.createTextNode("Total: "));
+      const priceEl = document.createElement("strong");
+      priceEl.textContent = `₹${job.total_price.toFixed(2)}`;
+      metaEl.appendChild(priceEl);
+      const modeLabel = (job.payment_mode || "cash").toUpperCase();
+      metaEl.appendChild(document.createTextNode(` (${job.payment_status} · ${modeLabel})`));
+    }
+
+    function renderQueuePosition(job) {
+      const posEl = document.getElementById("queuePos");
+      if (job.status === "queued" && job.queue_position != null) {
+        const ahead = job.jobs_ahead ?? 0;
+        posEl.textContent = ahead === 0
+          ? "Next up in queue!"
+          : `Position #${job.queue_position} in queue (${ahead} job${ahead === 1 ? "" : "s"} ahead)`;
+      } else if (job.status === "printing") {
+        posEl.textContent = "Currently printing at the counter...";
+      } else if (job.status === "ready") {
+        posEl.textContent = "Ready for pickup at the counter!";
+      } else if (job.status === "picked_up") {
+        posEl.textContent = "Picked up. Thank you!";
+      } else if (job.status === "cancelled") {
+        posEl.textContent = "This job was cancelled.";
+      } else {
+        posEl.textContent = "";
+      }
+    }
+
+    async function refreshToken(token) {
+      try {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(token)}`);
+        if (!res.ok) return false;
+        const job = await res.json();
+        const badge = document.getElementById("statusBadge");
+        badge.textContent = job.status.replace("_", " ");
+        badge.className = `badge status-${job.status}`;
+        renderQueuePosition(job);
+        renderTokenMeta(job);
+
+        if (job.status === "picked_up" || job.status === "cancelled") {
+          stopTrackingStreams();
+          localStorage.removeItem("activePrintToken");
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function stopTrackingStreams() {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      if (eventSource) {
+        eventSource.close();
+        eventSource = null;
+      }
+    }
+
+    function startTrackingStreams(token) {
+      stopTrackingStreams();
+      pollTimer = setInterval(() => refreshToken(token), 10000);
+      if (typeof EventSource !== "undefined") {
+        eventSource = new EventSource("/api/events");
+        eventSource.onmessage = (evt) => {
+          try {
+            const data = JSON.parse(evt.data);
+            if (data.type === "job_created" || data.type === "job_updated") {
+              refreshToken(token);
+            } else if (data.type === "rates_updated") {
+              loadRates();
+            }
+          } catch (_) {}
+        };
+      }
+    }
+
+    function showTokenTracker(job) {
+      activeToken = job.token;
+      localStorage.setItem("activePrintToken", job.token);
+      document.getElementById("uploadCard").classList.add("hidden");
+      document.getElementById("lookupCard").classList.add("hidden");
+      document.getElementById("paymentCard").classList.add("hidden");
+      document.getElementById("tokenCard").classList.remove("hidden");
+      document.getElementById("tokenNum").textContent = job.token;
+      refreshToken(job.token);
+      startTrackingStreams(job.token);
+    }
+
+    function computeCurrentTotal() {
+      const color = document.getElementById("colorMode").value;
+      const sides = document.getElementById("sides").value;
+      const copies = Math.max(1, parseInt(document.getElementById("copies").value || "1", 10));
+      const binding = document.getElementById("binding").checked;
+      const perPage = RATES[`${color}_${sides}_per_page`];
+      const totalPages = detectedPages * copies;
+      return totalPages * perPage + (binding ? RATES.spiral_binding_fee : 0);
+    }
+
+    async function submitPrintJob(paymentStatus, paymentRef) {
+      const file = pdfInput.files[0];
+      if (!file) return;
+
+      const fd = new FormData();
+      fd.append("customer_name", document.getElementById("customerName").value);
+      const phone = document.getElementById("customerPhone").value.trim();
+      if (phone) fd.append("customer_phone", phone);
+      fd.append("copies", document.getElementById("copies").value);
+      fd.append("color_mode", document.getElementById("colorMode").value);
+      fd.append("sides", document.getElementById("sides").value);
+      fd.append("binding", document.getElementById("binding").checked);
+      fd.append("payment_mode", document.getElementById("paymentMode").value);
+      fd.append("payment_status", paymentStatus);
+      if (paymentRef) fd.append("payment_ref", paymentRef);
+      fd.append("file", file);
+
+      const res = await fetch("/api/jobs", { method: "POST", body: fd });
+      const text = await res.text();
+      let data;
+      try {
+        data = JSON.parse(text);
+      } catch (_) {
+        throw new Error(text || "Server error");
+      }
+      if (!res.ok) throw new Error(data.detail || "Upload failed");
+      showTokenTracker(data);
+    }
+
+    document.getElementById("printForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      formError.classList.add("hidden");
+      const file = pdfInput.files[0];
+      if (!file) return;
+
+      const mode = document.getElementById("paymentMode").value;
+      if (mode === "upi" || mode === "card") {
+        const total = computeCurrentTotal().toFixed(2);
+        const upiId = RATES.upi_id || "printshop@upi";
+        document.getElementById("payError").classList.add("hidden");
+        document.getElementById("paymentRef").value = "";
+        document.getElementById("confirmPayBtn").textContent = `Pay ₹${total} & Get Token`;
+        document.getElementById("paymentSubtitle").textContent =
+          mode === "upi"
+            ? `Scan the QR code below to pay ₹${total} via UPI, then confirm to receive your token.`
+            : `Complete card payment of ₹${total}, then confirm to receive your token.`;
+
+        const upiWrap = document.getElementById("upiQrWrap");
+        if (mode === "upi") {
+          const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=PrintQueue&am=${total}&cu=INR`;
+          document.getElementById("upiQrImg").src = `/api/qr?url=${encodeURIComponent(upiUri)}`;
+          document.getElementById("upiIdHint").textContent = `UPI ID: ${upiId}`;
+          upiWrap.classList.remove("hidden");
+        } else {
+          upiWrap.classList.add("hidden");
+        }
+
+        document.getElementById("uploadCard").classList.add("hidden");
+        document.getElementById("lookupCard").classList.add("hidden");
+        document.getElementById("paymentCard").classList.remove("hidden");
+        return;
+      }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Uploading...";
+      try {
+        await submitPrintJob("unpaid", null);
+      } catch (err) {
+        formError.textContent = err.message;
+        formError.classList.remove("hidden");
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Join Print Queue";
+      }
+    });
+
+    document.getElementById("confirmPayBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("confirmPayBtn");
+      const payError = document.getElementById("payError");
+      payError.classList.add("hidden");
+      btn.disabled = true;
+      const prevText = btn.textContent;
+      btn.textContent = "Confirming & Uploading...";
+      try {
+        const ref = document.getElementById("paymentRef").value.trim() || null;
+        await submitPrintJob("paid", ref);
+      } catch (err) {
+        payError.textContent = err.message;
+        payError.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevText;
+      }
+    });
+
+    document.getElementById("backToOrderBtn").addEventListener("click", () => {
+      document.getElementById("paymentCard").classList.add("hidden");
+      document.getElementById("uploadCard").classList.remove("hidden");
+      document.getElementById("lookupCard").classList.remove("hidden");
+    });
+
+    async function lookupToken() {
+      const lookupError = document.getElementById("lookupError");
+      lookupError.classList.add("hidden");
+      const token = document.getElementById("lookupInput").value.trim().toUpperCase();
+      if (!token) return;
+      try {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(token)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Token not found");
+        showTokenTracker(data);
+      } catch (err) {
+        lookupError.textContent = err.message;
+        lookupError.classList.remove("hidden");
+      }
+    }
+
+    document.getElementById("lookupBtn").addEventListener("click", lookupToken);
+    document.getElementById("lookupInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        lookupToken();
+      }
+    });
+
+    document.getElementById("newJobBtn").addEventListener("click", () => {
+      activeToken = null;
+      localStorage.removeItem("activePrintToken");
+      stopTrackingStreams();
+      document.getElementById("printForm").reset();
+      detectedPages = 0;
+      pageInfo.classList.add("hidden");
+      updateEstimate();
+      document.getElementById("tokenCard").classList.add("hidden");
+      document.getElementById("uploadCard").classList.remove("hidden");
+      document.getElementById("lookupCard").classList.remove("hidden");
+    });
+
+    async function restoreSavedToken() {
+      const saved = localStorage.getItem("activePrintToken");
+      if (!saved) return;
+      try {
+        const res = await fetch(`/api/jobs/${encodeURIComponent(saved)}`);
+        if (!res.ok) {
+          localStorage.removeItem("activePrintToken");
+          return;
+        }
+        const job = await res.json();
+        if (job.status === "picked_up" || job.status === "cancelled") {
+          localStorage.removeItem("activePrintToken");
+          return;
+        }
+        showTokenTracker(job);
+      } catch (_) {}
+    }
+
+    loadRates();
+    restoreSavedToken();
+  </script>
+</body>
+</html>
