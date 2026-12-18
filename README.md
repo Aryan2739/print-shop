@@ -1,6 +1,6 @@
 # PrintQueue — Smart Print Shop Queue
 
-A lightweight FastAPI + SQLite web application for managing print shop queues. Customers upload PDFs, get an instant price quote, complete mandatory online payment (UPI / QR with a sample payment QR, or Card) before receiving their token, and track their live queue position.
+A lightweight FastAPI + SQLite web application for managing print shop queues. Customers upload PDFs, get an instant price quote, complete mandatory online payment (UPI or Card) before receiving their token, and track their live queue position.
 
 ## Features
 
