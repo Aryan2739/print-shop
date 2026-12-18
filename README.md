@@ -2,6 +2,12 @@
 
 A lightweight FastAPI + SQLite web application for managing print shop queues. Customers upload PDFs, get an instant price quote, complete mandatory online payment (UPI or Card) before receiving their token, and track their live queue position.
 
+## Demo Video
+
+https://github.com/Aryan2739/print-shop/raw/main/assets/printqueue-brag.mp4
+
+> [Watch / Download Demo Video (1080p MP4)](assets/printqueue-brag.mp4)
+
 ## Features
 
 - **Smart Priority Queue:** Separates quick **Express** jobs from **Bulk** jobs, with automatic anti-starvation aging promotion after a configurable wait time.
