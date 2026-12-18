@@ -2,6 +2,14 @@
 
 A lightweight FastAPI + SQLite web application for managing print shop queues. Customers upload PDFs, get an instant price quote, complete mandatory online payment (UPI or Card) before receiving their token, and track their live queue position.
 
+## Live Demo (Render)
+
+- **Customer Upload & Tracker:** https://print-shop-3l0u.onrender.com/
+- **Shopkeeper Dashboard:** https://print-shop-3l0u.onrender.com/shop
+- **API Docs:** https://print-shop-3l0u.onrender.com/docs
+
+> Note: Hosted on Render's free tier—the first request after inactivity may take ~50 seconds to wake up.
+
 ## Demo Video
 
 https://github.com/Aryan2739/print-shop/raw/main/assets/printqueue-brag.mp4
