@@ -12,9 +12,7 @@ A lightweight FastAPI + SQLite web application for managing print shop queues. C
 
 ## Demo Video
 
-https://github.com/Aryan2739/print-shop/raw/main/assets/printqueue-brag.mp4
-
-> [Watch / Download Demo Video (1080p MP4)](assets/printqueue-brag.mp4)
+https://github.com/user-attachments/assets/cdaa3677-3e44-44ae-aad2-e183f07fdd02
 
 ## Features
 
