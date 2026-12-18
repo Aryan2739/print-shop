@@ -27,18 +27,4 @@ uvicorn main:app --reload --host 0.0.0.0 --port 8000
 - **Shopkeeper Dashboard:** `http://localhost:8000/shop`
 - **API Docs:** `http://localhost:8000/docs`
 
-## Deploy Online (for Portfolio / Public Demo)
 
-This repository includes `render.yaml` and `Procfile` so you can deploy it directly from GitHub:
-
-1. Push this repository to GitHub.
-2. On **Render** (or **Railway**), create a new **Web Service** / **Blueprint** connected to your GitHub repo.
-3. It will build with `pip install -r requirements.txt` and start with `uvicorn main:app --host 0.0.0.0 --port $PORT`.
-4. Anyone can open your deployed `https://...` link to test both the customer flow (`/`) and shopkeeper dashboard (`/shop`).
-   *(Optional: set the `SHOP_PIN` environment variable to require an `X-Shop-Pin` header on admin endpoints.)*
-
-## Running Tests
-
-```powershell
-pytest -v
-```
